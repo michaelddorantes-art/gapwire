@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   live-discovery:
@@ -28,9 +29,36 @@ jobs:
         env:
           GAPWIRE_URL: ${{ secrets.GAPWIRE_URL }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          CHECK_REPORT_PATH: live-check-report.json
         run: |
           if [ -z "$GAPWIRE_URL" ]; then
             echo "::error::Add a GAPWIRE_URL repository secret with the public Gapwire URL."
             exit 1
           fi
           node scripts/live-discovery-check.js
+
+      - name: Open or update the failure issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The scheduled live discovery check failed."
+            echo
+            if [ -f live-check-report.json ]; then
+              echo "Failures:"
+              jq -r '.failures[] | "- " + .' live-check-report.json
+            else
+              echo "The check failed before it could write a report. Open the workflow log for details."
+            fi
+            echo
+            echo "Run: $RUN_URL"
+          } > /tmp/issue-body.md
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'Live discovery check failed in:title' --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body-file /tmp/issue-body.md
+          else
+            TITLE="Live discovery check failed - $(TZ=America/New_York date '+%Y-%m-%d')"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file /tmp/issue-body.md
+          fi

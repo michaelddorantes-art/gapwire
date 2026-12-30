@@ -141,6 +141,8 @@ You can also start the workflow from the **Actions** tab.
 
 Install `deploy/gapwire-live-check.service` and `deploy/gapwire-live-check.timer` with systemd. Update `/opt/gapwire` if the app lives elsewhere. The timer runs at 4:10 AM and 9:35 AM ET on weekdays. `deploy/crontab.example` shows the same job for cron.
 
+When a scheduled run fails, the GitHub Actions workflow opens a GitHub issue with the failure list and the run link. Later failures add a comment to that open issue.
+
 The scheduled check tests the API and data flow. It does not click through the browser UI. There is no holiday calendar, so a holiday run can report that no live rows matched.
 
 The hosted app also exposes `GET https://gapwire-jfn68f.freebuff.site/api/live-check`. It returns HTTP 200 on a valid live premarket result and HTTP 503 on a failure. You can point a weekday 4:10 AM ET uptime monitor at that URL to get email or Slack alerts without running this repository's workflow. But the Cloudflare site host does not run scheduled code itself, so the monitor or GitHub Actions workflow is still the timer.
