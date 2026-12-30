@@ -251,6 +251,76 @@
         </aside>
       </div>
 
+      <section class="panel paper-panel" aria-labelledby="paperHeading">
+        <div class="panel-head paper-head">
+          <div>
+            <p class="eyebrow">04 · Paper trade log</p>
+            <h2 id="paperHeading">Manual paper trades</h2>
+            <p class="paper-note">Practice only. No broker connection. This log saves in this browser.</p>
+          </div>
+          <div class="paper-summary" aria-label="Paper trade summary">
+            <div class="paper-stat">
+              <span>Open positions</span>
+              <strong id="paperOpenCount">0</strong>
+            </div>
+            <div class="paper-stat">
+              <span>Closed trades</span>
+              <strong id="paperClosedCount">0</strong>
+            </div>
+            <div class="paper-stat">
+              <span>Realized P/L</span>
+              <strong id="paperRealized">$0.00</strong>
+            </div>
+          </div>
+        </div>
+
+        <form class="paper-form" id="paperForm" novalidate>
+          <div class="field">
+            <label for="paperSymbol">Ticker</label>
+            <input id="paperSymbol" type="text" maxlength="10" placeholder="e.g. SOUN" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label for="paperSide">Side</label>
+            <select id="paperSide">
+              <option value="long">Long</option>
+              <option value="short">Short</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="paperShares">Shares</label>
+            <input id="paperShares" type="number" min="0.0001" step="any" placeholder="e.g. 100" inputmode="decimal" />
+          </div>
+          <div class="field">
+            <label for="paperEntry">Entry price ($)</label>
+            <input id="paperEntry" type="number" min="0.0001" step="any" placeholder="e.g. 5.45" inputmode="decimal" />
+          </div>
+          <button class="primary-btn paper-add-btn" type="submit">
+            <span class="btn-label">Record entry</span>
+          </button>
+        </form>
+        <div class="paper-error hidden" id="paperError" role="alert"></div>
+
+        <div class="paper-block">
+          <div class="paper-subhead">
+            <h3>Open positions</h3>
+            <span class="paper-hint">Enter an exit price to close a simulated trade.</span>
+          </div>
+          <div class="paper-list" id="paperOpenList">
+            <div class="empty-note">No open paper trades yet.</div>
+          </div>
+        </div>
+
+        <div class="paper-block">
+          <div class="paper-subhead">
+            <h3>Closed trades</h3>
+            <span class="paper-hint">Simulated profit and loss after exit.</span>
+          </div>
+          <div class="paper-list" id="paperClosedList">
+            <div class="empty-note">No closed paper trades yet.</div>
+          </div>
+        </div>
+      </section>
+
       <section class="risk-banner" aria-label="Important disclaimer">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M12 3l9 16H3L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
@@ -321,8 +391,8 @@
             Discovery comes from TradingView's public screener. Quotes, 1-minute bars, and daily bars
             come from CNBC public endpoints. Headlines come from Google News RSS. Float comes from the
             discovery feed when available; enter it manually to override it. Market caps and quotes can
-            be delayed or wrong. There is no Level 2 or time-and-sales feed, paper-trading ledger, or
-            order execution.
+            be delayed or wrong. There is no Level 2 or time-and-sales feed or order execution. The manual
+            paper-trade log is a browser-saved practice journal and is not connected to any broker.
           </p>
         </div>
       </div>

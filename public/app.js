@@ -12,6 +12,7 @@ const state = {
   mode: 'list',
   discovery: null,
   emptyMessage: null,
+  paperTrades: [],
 };
 
 const els = {
@@ -51,6 +52,17 @@ const els = {
   modeNote: $('#modeNote'),
   listOnly: [...document.querySelectorAll('.list-mode-only')],
   discoverOnly: [...document.querySelectorAll('.discover-mode-only')],
+  paperForm: $('#paperForm'),
+  paperSymbol: $('#paperSymbol'),
+  paperSide: $('#paperSide'),
+  paperShares: $('#paperShares'),
+  paperEntry: $('#paperEntry'),
+  paperError: $('#paperError'),
+  paperOpenCount: $('#paperOpenCount'),
+  paperClosedCount: $('#paperClosedCount'),
+  paperRealized: $('#paperRealized'),
+  paperOpenList: $('#paperOpenList'),
+  paperClosedList: $('#paperClosedList'),
 };
 
 function esc(value) {
@@ -1172,6 +1184,306 @@ async function runAgent() {
   }
 }
 
+const PAPER_KEY = 'gapwire.paperTrades.v1';
+const PAPER_SYMBOL_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
+
+function makePaperId() {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `pt-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function normalizePaperTrade(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const symbol = String(raw.symbol || '').trim().toUpperCase();
+  const side = raw.side === 'short' ? 'short' : 'long';
+  const shares = Number(raw.shares);
+  const entryPrice = Number(raw.entryPrice);
+  if (
+    !PAPER_SYMBOL_RE.test(symbol) ||
+    !Number.isFinite(shares) ||
+    shares <= 0 ||
+    !Number.isFinite(entryPrice) ||
+    entryPrice <= 0
+  ) {
+    return null;
+  }
+  const rawExit = raw.exitPrice === null || raw.exitPrice === undefined || raw.exitPrice === '' ? null : Number(raw.exitPrice);
+  const exitPrice = Number.isFinite(rawExit) && rawExit > 0 ? rawExit : null;
+  const openedAt = typeof raw.openedAt === 'string' && !Number.isNaN(Date.parse(raw.openedAt)) ? raw.openedAt : new Date().toISOString();
+  const closedAt =
+    exitPrice === null
+      ? null
+      : typeof raw.closedAt === 'string' && !Number.isNaN(Date.parse(raw.closedAt))
+        ? raw.closedAt
+        : new Date().toISOString();
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : makePaperId(),
+    symbol,
+    side,
+    shares,
+    entryPrice,
+    exitPrice,
+    openedAt,
+    closedAt,
+  };
+}
+
+function loadPaperTrades() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PAPER_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.map(normalizePaperTrade).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistPaperTrades() {
+  try {
+    localStorage.setItem(PAPER_KEY, JSON.stringify(state.paperTrades));
+    return true;
+  } catch {
+    showPaperError('Could not save the paper log in this browser.');
+    return false;
+  }
+}
+
+function paperPnl(trade) {
+  const direction = trade.side === 'short' ? -1 : 1;
+  return (trade.exitPrice - trade.entryPrice) * trade.shares * direction;
+}
+
+function fmtMoney(value) {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value) || 0);
+}
+
+function fmtSignedMoney(value) {
+  const formatted = fmtMoney(Math.abs(value));
+  if (value > 0) return `+${formatted}`;
+  if (value < 0) return `-${formatted}`;
+  return formatted;
+}
+
+function fmtShares(value) {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 }).format(value);
+}
+
+function paperDate(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  const text = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+  return `${text} ET`;
+}
+
+function showPaperError(message) {
+  els.paperError.textContent = message;
+  els.paperError.classList.remove('hidden');
+}
+
+function clearPaperError() {
+  els.paperError.textContent = '';
+  els.paperError.classList.add('hidden');
+}
+
+function renderPaperTrades() {
+  const open = state.paperTrades
+    .filter((trade) => trade.exitPrice === null)
+    .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt));
+  const closed = state.paperTrades
+    .filter((trade) => trade.exitPrice !== null)
+    .sort((a, b) => Date.parse(b.closedAt) - Date.parse(a.closedAt));
+  const realized = closed.reduce((sum, trade) => sum + paperPnl(trade), 0);
+
+  els.paperOpenCount.textContent = String(open.length);
+  els.paperClosedCount.textContent = String(closed.length);
+  els.paperRealized.textContent = fmtSignedMoney(realized);
+  els.paperRealized.className = realized > 0 ? 'is-positive' : realized < 0 ? 'is-negative' : '';
+
+  if (!open.length) {
+    els.paperOpenList.innerHTML = `<div class="empty-note">No open paper trades yet.</div>`;
+  } else {
+    els.paperOpenList.innerHTML = `
+      <table class="paper-table">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Side</th>
+            <th>Shares</th>
+            <th>Entry price</th>
+            <th>Cost</th>
+            <th>Opened</th>
+            <th>Exit price</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${open
+            .map(
+              (trade) => `
+                <tr data-trade-id="${esc(trade.id)}">
+                  <td><span class="paper-ticker">${esc(trade.symbol)}</span></td>
+                  <td><span class="paper-side${trade.side === 'short' ? ' short' : ''}">${trade.side === 'short' ? 'Short' : 'Long'}</span></td>
+                  <td class="paper-num">${fmtShares(trade.shares)}</td>
+                  <td class="paper-num">$${fmtPrice(trade.entryPrice)}</td>
+                  <td class="paper-num">${fmtMoney(trade.entryPrice * trade.shares)}</td>
+                  <td class="paper-num">${paperDate(trade.openedAt)}</td>
+                  <td><input class="paper-exit-input" type="number" min="0.0001" step="any" inputmode="decimal" placeholder="Exit price" aria-label="Exit price for ${esc(trade.symbol)}" data-paper-exit="${esc(trade.id)}" /></td>
+                  <td>
+                    <div class="paper-actions">
+                      <button type="button" class="paper-btn" data-paper-close="${esc(trade.id)}">Close</button>
+                      <button type="button" class="paper-remove" data-paper-delete="${esc(trade.id)}" aria-label="Remove ${esc(trade.symbol)} paper trade">Remove</button>
+                    </div>
+                  </td>
+                </tr>
+              `,
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (!closed.length) {
+    els.paperClosedList.innerHTML = `<div class="empty-note">No closed paper trades yet.</div>`;
+  } else {
+    els.paperClosedList.innerHTML = `
+      <table class="paper-table">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Side</th>
+            <th>Shares</th>
+            <th>Entry price</th>
+            <th>Exit price</th>
+            <th>P/L</th>
+            <th>Closed</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${closed
+            .map((trade) => {
+              const pnl = paperPnl(trade);
+              const cost = trade.entryPrice * trade.shares;
+              const returnPct = cost > 0 ? (pnl / cost) * 100 : 0;
+              const pnlClass = pnl > 0 ? 'is-positive' : pnl < 0 ? 'is-negative' : '';
+              return `
+                <tr data-trade-id="${esc(trade.id)}">
+                  <td><span class="paper-ticker">${esc(trade.symbol)}</span></td>
+                  <td><span class="paper-side${trade.side === 'short' ? ' short' : ''}">${trade.side === 'short' ? 'Short' : 'Long'}</span></td>
+                  <td class="paper-num">${fmtShares(trade.shares)}</td>
+                  <td class="paper-num">$${fmtPrice(trade.entryPrice)}</td>
+                  <td class="paper-num">$${fmtPrice(trade.exitPrice)}</td>
+                  <td>
+                    <span class="paper-pnl ${pnlClass}">${fmtSignedMoney(pnl)}</span>
+                    <span class="paper-return">${fmtPct(returnPct)}</span>
+                  </td>
+                  <td class="paper-num">${paperDate(trade.closedAt)}</td>
+                  <td><button type="button" class="paper-remove" data-paper-delete="${esc(trade.id)}" aria-label="Remove ${esc(trade.symbol)} paper trade">Remove</button></td>
+                </tr>
+              `;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+}
+
+function handlePaperAdd(event) {
+  event.preventDefault();
+  clearPaperError();
+  const symbol = els.paperSymbol.value.trim().toUpperCase();
+  const side = els.paperSide.value === 'short' ? 'short' : 'long';
+  const shares = Number(els.paperShares.value);
+  const entryPrice = Number(els.paperEntry.value);
+
+  if (!PAPER_SYMBOL_RE.test(symbol)) {
+    showPaperError('Enter a valid ticker, such as SOUN.');
+    els.paperSymbol.focus();
+    return;
+  }
+  if (!Number.isFinite(shares) || shares <= 0) {
+    showPaperError('Enter a share count above zero.');
+    els.paperShares.focus();
+    return;
+  }
+  if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
+    showPaperError('Enter an entry price above zero.');
+    els.paperEntry.focus();
+    return;
+  }
+
+  const trade = normalizePaperTrade({
+    id: makePaperId(),
+    symbol,
+    side,
+    shares,
+    entryPrice,
+    exitPrice: null,
+    openedAt: new Date().toISOString(),
+    closedAt: null,
+  });
+  if (!trade) {
+    showPaperError('Could not read that trade. Check the fields and try again.');
+    return;
+  }
+  state.paperTrades.push(trade);
+  persistPaperTrades();
+  renderPaperTrades();
+  els.paperSymbol.value = '';
+  els.paperShares.value = '';
+  els.paperEntry.value = '';
+  els.paperSide.value = 'long';
+  els.paperSymbol.focus();
+}
+
+function handlePaperListClick(event) {
+  const closeButton = event.target.closest('[data-paper-close]');
+  if (closeButton) {
+    const trade = state.paperTrades.find((item) => item.id === closeButton.dataset.paperClose);
+    if (!trade) return;
+    const row = closeButton.closest('tr');
+    const input = row?.querySelector('[data-paper-exit]');
+    const exitPrice = Number(input?.value);
+    if (!Number.isFinite(exitPrice) || exitPrice <= 0) {
+      showPaperError(`Enter an exit price above zero for ${trade.symbol}.`);
+      input?.focus();
+      return;
+    }
+    clearPaperError();
+    trade.exitPrice = exitPrice;
+    trade.closedAt = new Date().toISOString();
+    const saved = persistPaperTrades();
+    renderPaperTrades();
+    if (saved) showToast(`Closed ${trade.symbol} paper trade. Simulated P/L: ${fmtSignedMoney(paperPnl(trade))}.`);
+    return;
+  }
+
+  const deleteButton = event.target.closest('[data-paper-delete]');
+  if (!deleteButton) return;
+  const index = state.paperTrades.findIndex((item) => item.id === deleteButton.dataset.paperDelete);
+  if (index < 0) return;
+  const trade = state.paperTrades[index];
+  if (!window.confirm(`Remove the paper trade for ${trade.symbol}?`)) return;
+  state.paperTrades.splice(index, 1);
+  clearPaperError();
+  persistPaperTrades();
+  renderPaperTrades();
+}
+
 function openGuide() {
   if (typeof els.guideDialog.showModal === 'function') els.guideDialog.showModal();
   else els.guideDialog.setAttribute('open', '');
@@ -1186,6 +1498,9 @@ function bindEvents() {
   els.scanForm.addEventListener('submit', runActiveScan);
   els.account.addEventListener('input', updateSizing);
   els.risk.addEventListener('input', updateSizing);
+  els.paperForm.addEventListener('submit', handlePaperAdd);
+  els.paperOpenList.addEventListener('click', handlePaperListClick);
+  els.paperClosedList.addEventListener('click', handlePaperListClick);
 
   els.modeButtons.forEach((button) => {
     button.addEventListener('click', () => {
@@ -1230,6 +1545,8 @@ function bindEvents() {
 
 async function init() {
   bindEvents();
+  state.paperTrades = loadPaperTrades();
+  renderPaperTrades();
   updateMarketClock();
   setInterval(updateMarketClock, 30_000);
   const clock = getMarketClock();

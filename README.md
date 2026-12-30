@@ -2,7 +2,7 @@
 
 Gapwire is an educational LLM trading agent for the strategy **Small-Cap Momentum Gap-and-Go with Historical Resistance Levels**.
 
-It can find small-cap gappers on its own during the premarket, or scan a small list of US tickers you type. For each candidate it marks the previous-day and historical level map, checks momentum and risk rules, and writes a structured trade plan. It has **no brokerage connection and cannot place orders**.
+It can find small-cap gappers on its own during the premarket, or scan a small list of US tickers you type. For each candidate it marks the previous-day and historical level map, checks momentum and risk rules, and writes a structured trade plan. It has **no brokerage connection and cannot place orders**. A simple manual paper-trade log records simulated entries and exits, and saves only in the current browser.
 
 ![Gapwire dashboard](screens/desktop.png)
 
@@ -64,6 +64,7 @@ When the LLM is unavailable or returns invalid JSON, Gapwire falls back to the r
 5. **Classify the setup.** `Gap-and-Go`, `Micro Pullback`, `Flat-Top Breakout`, `High-of-Day Breakout`, `Next-session prep`, or `No setup`.
 6. **Build a risk plan.** Entry trigger, hard stop, two targets, reward-risk, and position size. The default risk cap is 1% of the account, and position value is capped at 25% of the account.
 7. **Ask the LLM writer.** The model gets a compact JSON evidence pack and the baseline rules plan. It writes the verdict, thesis, checklist, catalyst read, risks, and management rules. It may adjust the price plan only inside hard guardrails.
+8. **Track paper trades manually.** Record a simulated entry with ticker, side, shares, and entry price. Open positions wait for you to enter an exit price. Closed trades show simulated profit or loss and the total realized simulated P/L. The log is saved in browser `localStorage` and is not connected to a broker.
 
 ## Guardrails
 
@@ -82,7 +83,7 @@ The LLM is prompted to use only supplied evidence and never invent float, volume
 
 ## Data limits and safety
 
-- **No order execution.** There is no brokerage integration, no paper ledger, and no auto-trading.
+- **No order execution.** There is no brokerage integration and no auto-trading. The paper-trade log is manual, simulated, and stored only in the current browser.
 - **Not financial advice.** The app shows a disclaimer in the UI and in its guide.
 - **Float comes from the feed when it can.** Discovery passes TradingView's float shares through to the agent. A manual value in millions overrides it. When no feed value exists, enter float in millions in the agent panel and run the agent again. The app never treats shares outstanding or market cap as float.
 - **Market caps and quotes can be wrong or delayed.** TradingView's screener, CNBC public endpoints, and Google News RSS are unofficial public feeds and can change or rate-limit. No API key is needed for them.
