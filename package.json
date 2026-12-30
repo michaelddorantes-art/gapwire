@@ -1,0 +1,16 @@
+{
+  "name": "gapwire-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Educational LLM trading agent for small-cap momentum Gap-and-Go setups with prior-day and historical resistance levels.",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "test": "node --test",
+    "check:live": "node --env-file-if-exists=.env scripts/live-discovery-check.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

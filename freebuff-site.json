@@ -1,0 +1,38 @@
+{
+  "entrypoint": "worker/index.js",
+  "compatibilityDate": "2026-12-01",
+  "modules": [
+    {
+      "name": "worker/index.js",
+      "type": "esm",
+      "path": "worker/index.js"
+    },
+    {
+      "name": "src/agent.js",
+      "type": "esm",
+      "path": "src/agent.js"
+    },
+    {
+      "name": "src/discovery.js",
+      "type": "esm",
+      "path": "src/discovery.js"
+    },
+    {
+      "name": "src/marketData.js",
+      "type": "esm",
+      "path": "src/marketData.js"
+    },
+    {
+      "name": "src/strategy.js",
+      "type": "esm",
+      "path": "src/strategy.js"
+    },
+    {
+      "name": "src/liveCheck.js",
+      "type": "esm",
+      "path": "src/liveCheck.js"
+    }
+  ],
+  "assetsDirectory": "public",
+  "spa": false
+}

@@ -1,0 +1,36 @@
+name: Live premarket discovery check
+
+on:
+  schedule:
+    # 09:10 UTC is 4:10 AM ET in winter and 5:10 AM ET in summer. Both are premarket.
+    - cron: '10 9 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Check live discovery endpoint
+        env:
+          GAPWIRE_URL: ${{ secrets.GAPWIRE_URL }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -z "$GAPWIRE_URL" ]; then
+            echo "::error::Add a GAPWIRE_URL repository secret with the public Gapwire URL."
+            exit 1
+          fi
+          node scripts/live-discovery-check.js

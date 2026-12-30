@@ -1,0 +1,11 @@
+[Unit]
+Description=Gapwire live premarket discovery check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/gapwire
+Environment=GAPWIRE_URL=http://localhost:3000
+EnvironmentFile=-/opt/gapwire/.env
+ExecStart=/usr/bin/env node scripts/live-discovery-check.js

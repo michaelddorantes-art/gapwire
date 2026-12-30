@@ -1,0 +1,6 @@
+# Run the live discovery check on weekdays at 4:10 AM and 9:35 AM ET.
+# CRON_TZ works with cronie and some other cron versions.
+# Use the systemd timer or GitHub Actions workflow if your cron ignores CRON_TZ.
+CRON_TZ=America/New_York
+10 4 * * 1-5 cd /opt/gapwire && /usr/bin/env node --env-file-if-exists=.env scripts/live-discovery-check.js >> /var/log/gapwire-live-check.log 2>&1
+35 9 * * 1-5 cd /opt/gapwire && /usr/bin/env node --env-file-if-exists=.env scripts/live-discovery-check.js >> /var/log/gapwire-live-check.log 2>&1
